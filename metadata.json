@@ -1,6 +1,6 @@
 {
-  "name": "محوّل العملات",
-  "description": "محوّل عملات فوري وسريع بين الدولار الأمريكي والجنيه الجنوب سوداني والجنيه المصري بواجهة عربية RTL كاملة ودعم العمل بدون إنترنت.",
+  "name": "Currency Converter",
+  "description": "Fast single-screen currency converter between US Dollar, South Sudanese Pound, and Egyptian Pound with live rates and offline support.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

@@ -1,4 +1,4 @@
-export type CurrencyCode = 'USD' | 'SSP' | 'EGP';
+export type CurrencyCode = string;
 
 const ARABIC_INDIC_MAP: Record<string, string> = {
   '٠': '0',
@@ -26,10 +26,6 @@ const ARABIC_INDIC_MAP: Record<string, string> = {
 
 const MAX_CANONICAL_LENGTH = 26;
 
-/**
- * Converts Arabic-Indic digits and Arabic decimal separator to standard English digits,
- * strips thousands separators and invalid characters, and preserves a single decimal point.
- */
 export function normalizeNumericInput(raw: string): string {
   if (!raw) return '';
 
@@ -43,23 +39,19 @@ export function normalizeNumericInput(raw: string): string {
     } else if (ch === '.') {
       converted += '.';
     }
-    // Ignore commas (٬ / ,), spaces, directional marks, currency symbols, letters
   }
 
   if (!converted) return '';
 
-  // Keep only the first decimal point
   const dotIndex = converted.indexOf('.');
   let intPart = dotIndex === -1 ? converted : converted.slice(0, dotIndex);
   const hasDot = dotIndex !== -1;
   const fracPart =
     dotIndex === -1 ? '' : converted.slice(dotIndex + 1).replace(/\./g, '');
 
-  // Handle leading dot like ".5" -> "0.5"
   if (intPart === '' && hasDot) {
     intPart = '0';
   } else {
-    // Strip redundant leading zeros (keep a single "0")
     intPart = intPart.replace(/^0+(?=\d)/, '');
   }
 
@@ -67,10 +59,6 @@ export function normalizeNumericInput(raw: string): string {
   return combined.slice(0, MAX_CANONICAL_LENGTH);
 }
 
-/**
- * Formats a canonical numeric string (e.g. "1250000.50") with thousands separators
- * while preserving exact trailing dots or zeros as the user types.
- */
 export function formatCanonicalWithCommas(canonical: string): string {
   if (!canonical) return '';
 
@@ -82,9 +70,6 @@ export function formatCanonicalWithCommas(canonical: string): string {
   return fracPart !== null ? `${formattedInt}.${fracPart}` : formattedInt;
 }
 
-/**
- * Counts valid numeric characters (digits + decimal point) before a caret offset.
- */
 export function countNumericCharsBefore(text: string, cursorPos: number): number {
   let count = 0;
   const limit = Math.min(cursorPos, text.length);
@@ -103,10 +88,10 @@ export function countNumericCharsBefore(text: string, cursorPos: number): number
   return count;
 }
 
-/**
- * Finds the caret index in a formatted string that matches N numeric chars before it.
- */
-export function findCursorForNumericCount(formatted: string, targetCount: number): number {
+export function findCursorForNumericCount(
+  formatted: string,
+  targetCount: number
+): number {
   if (targetCount <= 0) return 0;
   let seen = 0;
   for (let i = 0; i < formatted.length; i++) {
@@ -121,10 +106,6 @@ export function findCursorForNumericCount(formatted: string, targetCount: number
   return formatted.length;
 }
 
-/**
- * Exact non-negative decimal backed by BigInt (coef / 10^scale).
- * Prevents floating-point drift and scientific notation on 15+ digit currency values.
- */
 interface ExactDecimal {
   coef: bigint;
   scale: number;
@@ -160,10 +141,6 @@ function pow10(n: number): bigint {
   return 10n ** BigInt(n);
 }
 
-/**
- * Computes (numeratorA * numeratorB) / denominator with exact round-half-up
- * to a dynamic display precision suited for both huge and tiny currency amounts.
- */
 function mulDivFormat(
   numA: ExactDecimal,
   numB: ExactDecimal,
@@ -175,8 +152,6 @@ function mulDivFormat(
   const numeratorCoef = numA.coef * numB.coef;
   const netScale = numA.scale + numB.scale - den.scale;
 
-  // Choose target decimal precision:
-  // Compute high precision first (10 decimal places) then decide optimal display decimals.
   const WORK_DECIMALS = 10;
   const shift = WORK_DECIMALS - netScale;
 
@@ -189,7 +164,6 @@ function mulDivFormat(
     scaledDenominator *= pow10(-shift);
   }
 
-  // Round half up at WORK_DECIMALS
   const quotient = scaledNumerator / scaledDenominator;
   const remainder = scaledNumerator % scaledDenominator;
   const rounded =
@@ -201,10 +175,6 @@ function mulDivFormat(
   const intPart = rounded / factor;
   const fracBig = rounded % factor;
 
-  // Smart display precision:
-  // - >= 1000: up to 2 decimal places (classic financial readability for huge sums)
-  // - >= 1: up to 4 decimal places
-  // - < 1: up to 6 significant decimal digits (capped at 8 decimals)
   let targetDecimals = 2;
   if (intPart >= 1000n) {
     targetDecimals = 2;
@@ -243,77 +213,53 @@ function mulDivFormat(
   return fracStr ? `${finalInt.toString()}.${fracStr}` : finalInt.toString();
 }
 
-const ONE: ExactDecimal = { coef: 1n, scale: 0 };
-
 /**
- * Given the active currency's canonical input and both rates,
- * computes canonical output strings for all three currencies with exact precision.
+ * Converts an active amount across any list of currencies using per-USD rates.
+ * Works seamlessly for 2, 3, or N currencies—even when USD itself is removed.
  */
-export function convertAllCurrencies(
-  activeCurrency: CurrencyCode | null,
+export function convertCurrencyValues(
+  activeCurrency: string | null,
   activeCanonical: string,
-  usdToEgpRaw: string,
-  usdToSspRaw: string
-): Record<CurrencyCode, string> {
-  const empty: Record<CurrencyCode, string> = {
-    USD: '',
-    SSP: '',
-    EGP: '',
-  };
+  currencyCodes: string[],
+  effectiveRatesPerUsd: Record<string, string>
+): Record<string, string> {
+  const result: Record<string, string> = {};
+  for (const code of currencyCodes) {
+    result[code] = '';
+  }
 
   if (!activeCurrency || !activeCanonical || activeCanonical === '.') {
-    return empty;
+    return result;
   }
+
+  result[activeCurrency] = activeCanonical;
 
   const amount = parseDecimal(activeCanonical);
-  if (!amount) {
-    return { ...empty, [activeCurrency]: activeCanonical };
+  if (!amount) return result;
+
+  const activeRateStr = activeCurrency === 'USD' ? '1' : effectiveRatesPerUsd[activeCurrency] ?? '';
+  const activeRate = parseDecimal(activeRateStr);
+  if (!activeRate || activeRate.coef === 0n) {
+    return result;
   }
 
-  const egpRate = parseDecimal(usdToEgpRaw);
-  const sspRate = parseDecimal(usdToSspRaw);
-  const hasEgp = egpRate !== null && egpRate.coef > 0n;
-  const hasSsp = sspRate !== null && sspRate.coef > 0n;
-
-  const result: Record<CurrencyCode, string> = {
-    USD: '',
-    SSP: '',
-    EGP: '',
-    [activeCurrency]: activeCanonical,
-  };
-
-  if (activeCurrency === 'USD') {
-    if (hasEgp && egpRate) {
-      result.EGP = mulDivFormat(amount, egpRate, ONE);
+  for (const targetCode of currencyCodes) {
+    if (targetCode === activeCurrency) continue;
+    const targetRateStr = targetCode === 'USD' ? '1' : effectiveRatesPerUsd[targetCode] ?? '';
+    const targetRate = parseDecimal(targetRateStr);
+    if (!targetRate || targetRate.coef === 0n) {
+      result[targetCode] = '';
+      continue;
     }
-    if (hasSsp && sspRate) {
-      result.SSP = mulDivFormat(amount, sspRate, ONE);
-    }
-  } else if (activeCurrency === 'EGP') {
-    if (hasEgp && egpRate) {
-      result.USD = mulDivFormat(amount, ONE, egpRate);
-      if (hasSsp && sspRate) {
-        // Direct cross-rate (egp * sspRate) / egpRate to avoid intermediate rounding
-        result.SSP = mulDivFormat(amount, sspRate, egpRate);
-      }
-    }
-  } else if (activeCurrency === 'SSP') {
-    if (hasSsp && sspRate) {
-      result.USD = mulDivFormat(amount, ONE, sspRate);
-      if (hasEgp && egpRate) {
-        // Direct cross-rate (ssp * egpRate) / sspRate to avoid intermediate rounding
-        result.EGP = mulDivFormat(amount, egpRate, sspRate);
-      }
-    }
+    result[targetCode] = mulDivFormat(amount, targetRate, activeRate);
   }
 
   return result;
 }
 
-/**
- * Formats a fetched numeric exchange rate into a clean canonical string (up to 4 decimals).
- */
 export function formatFetchedRate(value: number): string {
   if (!Number.isFinite(value) || value <= 0) return '';
-  return value.toFixed(4).replace(/\.?0+$/, '');
+  if (value >= 100) return value.toFixed(2).replace(/\.?0+$/, '');
+  if (value >= 1) return value.toFixed(4).replace(/\.?0+$/, '');
+  return value.toFixed(6).replace(/\.?0+$/, '');
 }

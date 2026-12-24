@@ -1,33 +1,35 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, Copy, X } from 'lucide-react';
+import { Check, Copy, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { CurrencyCode, formatCanonicalWithCommas } from '../utils/numberFormat';
 import { CurrencyFlag } from './CurrencyFlags';
 import { AutoFitNumberInput } from './AutoFitNumberInput';
 
 interface CurrencyCardProps {
   currency: CurrencyCode;
-  arabicName: string;
+  name: string;
   symbol: string;
   canonicalValue: string;
   isActive: boolean;
-  missingRateNote?: string;
-  onMissingRateClick?: () => void;
+  canRemove: boolean;
+  missingRate: boolean;
+  onEdit: () => void;
+  onRemove: () => void;
   onFocus: () => void;
   onChangeCanonical: (canonical: string) => void;
-  onClearField: () => void;
 }
 
 export function CurrencyCard({
   currency,
-  arabicName,
+  name,
   symbol,
   canonicalValue,
   isActive,
-  missingRateNote,
-  onMissingRateClick,
+  canRemove,
+  missingRate,
+  onEdit,
+  onRemove,
   onFocus,
   onChangeCanonical,
-  onClearField,
 }: CurrencyCardProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [copied, setCopied] = useState(false);
@@ -78,15 +80,15 @@ export function CurrencyCard({
   return (
     <section
       onClick={handleCardClick}
-      aria-label={arabicName}
+      aria-label={name}
       style={{
         backgroundColor: isActive ? 'var(--bg-card-active)' : 'var(--bg-card)',
         boxShadow: isActive ? 'var(--shadow-card-active)' : 'var(--shadow-card)',
         borderColor: isActive ? 'transparent' : 'var(--border-card)',
       }}
-      className="flex-1 min-h-0 w-full rounded-2xl border px-3.5 sm:px-6 py-2.5 sm:py-4 flex flex-col justify-between gap-1.5 sm:gap-2 cursor-text transition-[box-shadow,background-color,border-color] duration-150"
+      className="flex-1 min-h-[82px] w-full rounded-2xl border px-3.5 sm:px-6 py-2.5 sm:py-4 flex flex-col justify-between gap-1.5 sm:gap-2 cursor-text transition-[box-shadow,background-color,border-color] duration-150"
     >
-      {/* Top Row: Currency Identity + Actions */}
+      {/* Top Row */}
       <div className="flex items-center justify-between gap-2 shrink-0 min-w-0">
         <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
           <CurrencyFlag
@@ -95,7 +97,7 @@ export function CurrencyCard({
           />
           <div className="min-w-0 flex flex-col sm:flex-row sm:items-baseline sm:gap-2">
             <h2 className="text-[15px] sm:text-lg font-bold leading-tight truncate text-[var(--text-primary)]">
-              {arabicName}
+              {name}
             </h2>
             <span className="font-num text-[11px] sm:text-xs font-semibold tracking-wide text-[var(--text-muted)] whitespace-nowrap leading-tight">
               {currency} · {symbol}
@@ -104,27 +106,24 @@ export function CurrencyCard({
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
-          {isActive && hasValue && (
-            <button
-              type="button"
-              onClick={onClearField}
-              aria-label={`مسح قيمة ${arabicName}`}
-              title="مسح الخانة"
-              style={{
-                backgroundColor: 'var(--btn-surface)',
-                color: 'var(--text-secondary)',
-              }}
-              className="focus-ring inline-flex items-center justify-center w-9 h-9 sm:w-9 sm:h-9 rounded-xl hover:bg-[var(--btn-surface-hover)] active:scale-95 transition-all cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={onEdit}
+            aria-label={`Edit ${currency}`}
+            style={{
+              backgroundColor: 'var(--btn-surface)',
+              color: 'var(--text-secondary)',
+            }}
+            className="focus-ring inline-flex items-center justify-center w-9 h-9 rounded-xl hover:bg-[var(--btn-surface-hover)] active:scale-95 transition-all cursor-pointer"
+          >
+            <SlidersHorizontal className="w-4 h-4" />
+          </button>
 
           <button
             type="button"
             onClick={handleCopy}
             disabled={!hasValue}
-            aria-label={copied ? 'تم النسخ' : `نسخ مبلغ ${arabicName}`}
+            aria-label={copied ? 'Copied' : `Copy ${currency}`}
             style={{
               backgroundColor: copied
                 ? 'var(--accent-emerald-soft)'
@@ -136,19 +135,34 @@ export function CurrencyCard({
             {copied ? (
               <>
                 <Check className="w-3.5 h-3.5 shrink-0" />
-                <span>تم النسخ</span>
+                <span>Copied</span>
               </>
             ) : (
               <>
                 <Copy className="w-3.5 h-3.5 shrink-0" />
-                <span>نسخ</span>
+                <span>Copy</span>
               </>
             )}
           </button>
+
+          {canRemove && (
+            <button
+              type="button"
+              onClick={onRemove}
+              aria-label={`Remove ${currency}`}
+              style={{
+                backgroundColor: 'var(--btn-surface)',
+                color: 'var(--text-secondary)',
+              }}
+              className="focus-ring inline-flex items-center justify-center w-9 h-9 rounded-xl hover:text-red-600 dark:hover:text-red-400 hover:bg-red-500/10 active:scale-95 transition-all cursor-pointer"
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
+          )}
         </div>
       </div>
 
-      {/* Main Value Row */}
+      {/* Value Row */}
       <div className="flex-1 min-h-0 flex flex-col justify-center gap-1">
         <AutoFitNumberInput
           id={`amount-${currency.toLowerCase()}`}
@@ -157,17 +171,17 @@ export function CurrencyCard({
           onChangeCanonical={onChangeCanonical}
           onFocus={onFocus}
           placeholder="0"
-          ariaLabel={`المبلغ بـ ${arabicName}`}
+          ariaLabel={name}
           isActive={isActive}
         />
 
-        {missingRateNote && (
+        {missingRate && (
           <button
             type="button"
-            onClick={onMissingRateClick}
-            className="focus-ring self-start text-[11px] sm:text-xs font-medium text-[var(--accent-gold-text)] hover:underline text-right leading-tight truncate max-w-full cursor-pointer"
+            onClick={onEdit}
+            className="focus-ring self-start text-[11px] sm:text-xs font-semibold text-[var(--accent-gold-text)] hover:underline text-left leading-tight cursor-pointer"
           >
-            {missingRateNote}
+            Set rate
           </button>
         )}
       </div>

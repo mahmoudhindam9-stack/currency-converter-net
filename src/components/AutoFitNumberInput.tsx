@@ -18,8 +18,8 @@ interface AutoFitNumberInputProps {
 }
 
 const MIN_FONT_PX = 13;
-const MAX_FONT_PX_DESKTOP = 52;
-const MAX_FONT_PX_MOBILE = 38;
+const MAX_FONT_PX_DESKTOP = 68;
+const MAX_FONT_PX_MOBILE = 48;
 
 let measureCanvas: HTMLCanvasElement | null = null;
 
@@ -30,7 +30,7 @@ function measureTextWidth(text: string, fontSizePx: number, fontWeight = 600): n
   }
   const ctx = measureCanvas.getContext('2d');
   if (!ctx) return text.length * fontSizePx * 0.6;
-  ctx.font = `${fontWeight} ${fontSizePx}px "IBM Plex Sans", "Cairo", sans-serif`;
+  ctx.font = `${fontWeight} ${fontSizePx}px "IBM Plex Sans", system-ui, sans-serif`;
   // Add small safety cushion for tabular-nums spacing across browsers
   return ctx.measureText(text).width * 1.035;
 }
@@ -163,7 +163,7 @@ export function AutoFitNumberInput({
         onFocus={onFocus}
         onChange={handleChange}
         style={{ fontSize: `${fontSize}px` }}
-        className={`font-num w-full min-w-0 bg-transparent border-0 outline-none text-right font-semibold leading-none tracking-[-0.02em] whitespace-nowrap overflow-hidden transition-[color] duration-150 placeholder:opacity-30 select-all ${
+        className={`font-num w-full min-w-0 bg-transparent border-0 outline-none text-left font-semibold leading-none tracking-[-0.02em] whitespace-nowrap overflow-hidden transition-[color] duration-150 placeholder:opacity-30 select-all ${
           isActive
             ? 'text-[var(--text-primary)]'
             : 'text-[var(--text-primary)]/90'
